@@ -7,13 +7,16 @@ const date=d=>{const x=pd(d);return J[x.getDay()]+" "+nj(x)+" "+MO[x.getMonth()]
 const court=d=>{const x=pd(d);return J[x.getDay()]+" "+nj(x)};
 const iso=x=>x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0");
 const AUJ=iso(new Date());
-// Sur le téléphone (page en ligne), pas de Neige (données en direct) et les billets s'affichent dans la page.
+// Sur le téléphone (page en ligne), les billets s'affichent dans la page et les recettes sont en texte.
 const TEL=location.protocol!="file:";
-const ONGLETS=[["jour","Aujourd'hui"],["agenda","Agenda"],["recettes","Recettes"],["neige","Neige"]].filter(o=>!TEL||o[0]!="neige");
+const ONGLETS=[["jour","Aujourd'hui"],["agenda","Agenda"],["recettes","Recettes"],["neige","Neige"]];
 function image(im,p){im.src=p}
-function voir(titre,pages){const d=el("dialog","visu"),b=el("button","pil fort","Fermer");d.setAttribute("aria-label",titre);b.onclick=()=>d.close();d.onclose=()=>d.remove();d.append(b);pages.forEach((p,i)=>{const im=el("img");im.src=p;im.alt=titre+", page "+(i+1);d.append(im)});document.body.append(d);d.showModal()}
+function neige_(N){N.src="neige/index.html"}
+// Billet dans la page : à la largeur de l'écran, un toucher sur la page l'agrandit.
+function voir(titre,pages){const d=el("dialog","visu"),t=el("div","tete"),b=el("button","pil fort","Fermer"),z=el("div","feuilles");d.setAttribute("aria-label",titre);b.onclick=()=>d.close();d.onclose=()=>d.remove();t.append(el("h2","",titre),b);
+ pages.forEach((p,i)=>{const im=el("img");im.src=p;im.alt=titre+", page "+(i+1)+". Toucher pour agrandir.";im.onclick=()=>z.classList.toggle("grand");z.append(im)});d.append(t,z);document.body.append(d);d.showModal()}
 const doc=(t,r)=>{if(!TEL)return lien(t,r.doc,"pil");const b=el("button","pil",t);b.onclick=()=>voir(r.nom,BILLETS[r.doc]||[]);return b};
-let onglet="jour",vise=null,ouvert=false;
+let onglet="jour",vise=null,ouvert=false,fiche_=null;
 const JS=[];for(let x=pd("2026-12-21");iso(x)<="2027-01-10";x.setDate(x.getDate()+1))JS.push(iso(x));
 let jour=AUJ<JS[0]||AUJ>JS[JS.length-1]?"2026-12-24":AUJ;
 const lien=(t,u,c)=>{const a=el("a",c,t);a.href=u;return a};
@@ -40,11 +43,28 @@ function jour_(){
 
 // Recettes : toutes les fiches à la suite, on défile de l'une à l'autre.
 function recettes(){
+ if(TEL&&typeof TEXTES!="undefined")return recettesTel();
  const g=el("div","rec"),n=el("nav","g"),c=el("div","fiches");n.setAttribute("aria-label","Recettes");let j;
  RECETTES.forEach(r=>{const t=r.jour=="25"?"Déjeuner de Noël":"Aussi";if(t!=j){j=t;n.append(el("p","",t))}
   const b=el("button","",r.titre);b.onclick=()=>document.getElementById(r.id).scrollIntoView({behavior:"smooth",block:"start"});n.append(b);
   const s=el("section");s.id=r.id;s.append(el("h2","vh",r.titre));r.pages.forEach((p,i)=>{const im=el("img");image(im,"recettes/"+p);im.alt=r.titre+", page "+(i+1);s.append(im)});c.append(s)});
  g.append(n,c);return g}
+
+// Sur le téléphone : la liste, puis une recette à la fois, en texte, avec la précédente et la suivante en bas.
+function recettesTel(){
+ if(vise){fiche_=vise;vise=null}
+ const i=RECETTES.findIndex(r=>r.id==fiche_),va=id=>{fiche_=id;rendre();$("#page").scrollTop=0};
+ if(i<0){const c=el("div","accueil"),t=el("div","tete");t.append(el("h1","","Recettes"));c.append(t);let j,s;
+  RECETTES.forEach(r=>{const g=r.jour=="25"?"Déjeuner de Noël":"Aussi";if(g!=j){j=g;s=el("section","g todo");s.append(el("h2","",g));c.append(s)}
+   const b=el("button","ligne",r.titre);b.onclick=()=>va(r.id);s.append(b)});return c}
+ const r=RECETTES[i],T=TEXTES[r.id],c=el("div","accueil lire"),t=el("div","tete"),b=el("button","pil","Toutes les recettes");b.onclick=()=>va(null);t.append(b);
+ const a=el("article","g");a.append(el("h1","",T.titre));if(T.intro)a.append(el("p","d",T.intro));
+ T.parts.forEach(p=>{if(p.h)a.append(el("h2","",p.h));if(p.note)a.append(el("p","",p.note));
+  if(p.items?.length){const u=el("ul");p.items.forEach(x=>u.append(el("li","",x)));a.append(u)}
+  if(p.etapes?.length){const o=el("ol");p.etapes.forEach(([n,x])=>{const l=el("li");if(n)l.append(el("b","",n+". "));l.append(x);o.append(l)});a.append(o)}
+  if(p.verif){const v=el("p","");v.append(el("b","","Vérifier. "),p.verif);a.append(v)}});
+ const bas=el("div","bas");[[RECETTES[i-1],"Précédente"],[RECETTES[i+1],"Suivante"]].forEach(([x,m])=>{const k=el("button","g suite");if(x){k.append(el("span","d",m),el("b","",x.titre));k.onclick=()=>va(x.id)}else k.style.visibility="hidden";bas.append(k)});
+ c.append(t,a,bas);return c}
 
 // Agenda : une semaine, grille horaire, puis le jour choisi à droite.
 const H0=6,H1=24,PX=42;
@@ -71,7 +91,7 @@ function agenda(){
  if(!E.length)cote.append(el("p","d","Rien de prévu."));
  const fiche=(t,sous,r,va)=>{const f=el("div","fi"+(r?" res":""));f.append(el("p","n",t),el("p","d",sous));
   if(r){f.append(el("p","d",r.t));const p=el("p","ls");if(r.doc)p.append(doc(/Airbnb/.test(r.nom)?"Réservation":"Billet",r));(r.liens||[]).forEach(([t,u])=>p.append(lien(t,u,"pil")));if(p.children.length)f.append(p)}
-  if(va){const p=el("p","ls"),b=el("button","pil",va=="neige"?"Météo et pistes":"Recettes");b.onclick=()=>aller(va);p.append(b);if(!(TEL&&va=="neige"))f.append(p)}return f};
+  if(va){const p=el("p","ls"),b=el("button","pil",va=="neige"?"Météo et pistes":"Recettes");b.onclick=()=>aller(va);p.append(b);f.append(p)}return f};
  E.forEach(([,a,z,t,o])=>cote.append(fiche(t,o.tr?hh(a)+" à "+hh(z)+", "+duree(a,z)+" de trajet":hh(a),RESAS.find(r=>r.id==o.r),o.va)));
  SEJOURS.filter(([a,z])=>a<=jour&&jour<=z).forEach(([a,z,t,r])=>{if(!E.some(e=>e[4].r==r))cote.append(fiche(t,"Du "+nj(pd(a))+" au "+nj(pd(z)),RESAS.find(x=>x.id==r)))});
  const hd=t=>{const m=/(\d+)h(\d*)/.exec(t);return m?+m[1]*60+(+m[2]||0):9999},A=sorties(jour).map(a=>({...a,hh:heures(a.horaires)})).sort((x,y)=>hd(x.hh)-hd(y.hh));
@@ -83,14 +103,14 @@ function rendre(){
  document.body.dataset.o=onglet;
  document.querySelectorAll("[role=tab]").forEach(b=>{const s=b.dataset.id==onglet;b.setAttribute("aria-selected",s);b.tabIndex=s?0:-1});
  const N=$("#neige"),P=$("#page");
- if(onglet=="neige"){if(!N.getAttribute("src"))N.src="neige/index.html";N.hidden=false;P.hidden=true;return}
+ if(onglet=="neige"){if(!N.dataset.ok){N.dataset.ok=1;neige_(N)}N.hidden=false;P.hidden=true;return}
  N.hidden=true;P.hidden=false;P.setAttribute("aria-labelledby","t-"+onglet);
  const y=P.querySelector(".sem .cols")?.scrollTop;
  P.replaceChildren(...(onglet=="recettes"?[el("h1","vh","Recettes")]:[]),VUES[onglet]());
  if(onglet=="agenda"){const c=P.querySelector(".cols");c.scrollTop=y??(8-H0)*PX}
- if(onglet=="recettes"&&vise){document.getElementById(vise)?.scrollIntoView({block:"start"});vise=null}}
-function aller(id){onglet=id;rendre()}
-ONGLETS.forEach(([id,t])=>{const b=el("button","",t);b.setAttribute("role","tab");b.id="t-"+id;b.dataset.id=id;b.setAttribute("aria-controls",id=="neige"?"neige":"page");b.onclick=()=>aller(id);$("#onglets").append(b)});
+ if(onglet=="recettes"&&vise&&!TEL){document.getElementById(vise)?.scrollIntoView({block:"start"});vise=null}}
+function aller(id){onglet=id;rendre();if(TEL)$("#page").scrollTop=0}
+ONGLETS.forEach(([id,t])=>{const b=el("button","",t);b.setAttribute("role","tab");b.id="t-"+id;b.dataset.id=id;b.setAttribute("aria-controls",id=="neige"?"neige":"page");b.onclick=()=>{fiche_=null;aller(id)};$("#onglets").append(b)});
 $("#onglets").addEventListener("keydown",e=>{const i=ONGLETS.findIndex(o=>o[0]==onglet),k={ArrowRight:1,ArrowLeft:-1}[e.key];if(!k)return;const n=ONGLETS[(i+k+ONGLETS.length)%ONGLETS.length][0];aller(n);$("#t-"+n).focus();e.preventDefault()});
 addEventListener("keydown",e=>{if(e.metaKey&&e.key>="1"&&e.key<=String(ONGLETS.length)){aller(ONGLETS[e.key-1][0]);e.preventDefault()}});
 // Si la date change pendant que l'app reste ouverte, elle se remet sur le jour courant.
