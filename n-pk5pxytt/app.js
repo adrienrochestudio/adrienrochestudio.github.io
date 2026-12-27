@@ -11,6 +11,8 @@ const AUJ=iso(new Date());
 const TEL=location.protocol!="file:";
 const ONGLETS=[["jour","Aujourd'hui"],["agenda","Agenda"],["neige","Neige"]];
 function image(im,p){im.src=p}
+// Une adresse : le nom, une ligne, et un bouton qui dit où il mène.
+const adr=([n,x,u],t)=>{const r=el("div","re"),g=el("div");g.append(el("b","",n),el("span","d",x));r.append(g,lien(t||"Voir la fiche",u,"pil"));return r};
 function neige_(N){N.src="neige/index.html"}
 // Billet dans la page : à la largeur de l'écran, un toucher sur la page l'agrandit.
 function voir(titre,pages){const d=el("dialog","visu"),t=el("div","tete"),b=el("button","pil fort","Fermer"),z=el("div","feuilles");d.setAttribute("aria-label",titre);b.onclick=()=>d.close();d.onclose=()=>d.remove();t.append(el("h2","",titre),b);
@@ -36,13 +38,13 @@ function jour_(){
  const b=el("button","pil fort","Retirer les tâches cochées"),maj=()=>{b.hidden=!L.some(x=>x.f)};
  const tete=el("div","tete");tete.append(el("h1","",date(AUJ)),b);c.append(tete);
  const S=typeof SORTIES!="undefined"&&SORTIES[AUJ];
- if(S){const s=el("section","g todo sortie");s.append(el("h2","",S.titre),el("p","d",S.sous));const t=el("div","hr");S.heures.forEach(([h,x])=>{const r=el("div","lig");r.append(el("b","",h),el("span","",x));t.append(r)});s.append(t);
+ if(S){const s=el("section","g todo sortie");s.append(el("h2","",S.titre),el("p","d",S.sous));if(S.alerte){const a=el("div","alerte");a.append(el("p","",S.alerte[0]),lien(S.alerte[1],S.alerte[2],"pil fort"));s.append(a)}const t=el("div","hr");S.heures.forEach(([h,x])=>{const r=el("div","lig");r.append(el("b","",h),el("span","",x));t.append(r)});s.append(t);
   const p=el("p","ls");S.liens.forEach(([x,u])=>p.append(lien(x,u,"pil fort")));const m=el("button","pil","Météo et autres lieux");m.onclick=()=>aller("neige");p.append(m);s.append(p);c.append(s)}
  if(!L.length&&!S)c.append(el("p","vide g","Rien à faire aujourd'hui."));
  [...new Set(L.map(x=>x.g))].forEach(g=>{const s=el("section","g todo");s.append(el("h2","",g));
   L.filter(x=>x.g==g).forEach(x=>{const r=el("div","tache"),l=el("label"),i=el("input");i.type="checkbox";i.checked=x.f;i.onchange=()=>{x.f=i.checked;garder(K,L);maj()};l.append(i,el("span","",x.t));r.append(l);
    if(x.r){const o=el("button","pil","Recette");o.setAttribute("aria-label","Recette, "+x.t);o.onclick=()=>{vise=x.r;aller("recettes")};r.append(o)}s.append(r)});c.append(s)});
- if(S){const s=el("section","g todo");s.append(el("h2","","Où déjeuner sur la route"));S.manger.forEach(([n,x,u])=>{const a=el("a","so");a.href=u;a.append(el("span","",n),el("span","d",x));s.append(a)});c.append(s);
+ if(S){const s=el("section","g todo");s.append(el("h2","","Où déjeuner sur la route"));S.manger.forEach(m=>s.append(adr(m)));c.append(s);
   const r=el("section","g todo");r.append(el("h2","","Si ça coince"));S.replis.forEach(([n,x])=>{const a=el("div","so");a.append(el("span","",n),el("span","d",x));r.append(a)});c.append(r)}
  maj();b.onclick=()=>{garder(K,L.filter(x=>!x.f));rendre()};
  // Les repas sont passés : les recettes restent accessibles ici, en archives.
@@ -81,7 +83,9 @@ function neige(){
  NEIGE.lieux.forEach((l,i)=>{const s=el("section","g todo lieu"),e=el("div","tete");e.append(el("h2","",l.nom),el("span",i?"av":"av fort",l.avis));s.append(e);
   const ligne=(a,b)=>{const r=el("div","lig");r.append(el("b","",a),el("span","",b));s.append(r);return r.lastChild};
   ligne("Route",l.route);ligne("Neige",l.neige);const m=ligne("Temps",METEO?METEO[i]:"Lecture de la météo");m.dataset.m=i;
-  ligne("Sur place",l.place);ligne("Déjeuner",l.manger);
+  ligne("Sur place",l.place);
+  if(l.restos){s.append(el("p","st","Déjeuner"));l.restos.forEach(m=>s.append(adr(m,/reservation/.test(m[2])?"Réserver":0)))}
+  if(l.louer){s.append(el("p","st","Location"));l.louer.forEach(m=>s.append(adr(m)))}
   const p=el("p","ls");l.liens.forEach(([x,u],k)=>p.append(lien(x,u,k?"pil":"pil fort")));s.append(p);c.append(s)});
  const D=el("details"),S=el("summary","","Lieux écartés");D.append(S);NEIGE.ecartes.forEach(([n,x])=>{const a=el("div","so");a.append(el("span","",n),el("span","d",x));D.append(a)});const w=el("section","g todo");w.append(D);c.append(w);
  if(!METEO){const L=NEIGE.lieux,q=k=>L.map(l=>l[k]).join(",");
