@@ -9,7 +9,7 @@ const iso=x=>x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+Stri
 const AUJ=iso(new Date());
 // Sur le téléphone (page en ligne), les billets s'affichent dans la page et les recettes sont en texte.
 const TEL=location.protocol!="file:";
-const ONGLETS=[["jour","Aujourd'hui"],["agenda","Agenda"],["recettes","Recettes"],["neige","Neige"]];
+const ONGLETS=[["jour","Aujourd'hui"],["agenda","Agenda"],["neige","Neige"]];
 function image(im,p){im.src=p}
 function neige_(N){N.src="neige/index.html"}
 // Billet dans la page : à la largeur de l'écran, un toucher sur la page l'agrandit.
@@ -39,7 +39,9 @@ function jour_(){
  [...new Set(L.map(x=>x.g))].forEach(g=>{const s=el("section","g todo");s.append(el("h2","",g));
   L.filter(x=>x.g==g).forEach(x=>{const r=el("div","tache"),l=el("label"),i=el("input");i.type="checkbox";i.checked=x.f;i.onchange=()=>{x.f=i.checked;garder(K,L);maj()};l.append(i,el("span","",x.t));r.append(l);
    if(x.r){const o=el("button","pil","Recette");o.setAttribute("aria-label","Recette, "+x.t);o.onclick=()=>{vise=x.r;aller("recettes")};r.append(o)}s.append(r)});c.append(s)});
- maj();b.onclick=()=>{garder(K,L.filter(x=>!x.f));rendre()};return c}
+ maj();b.onclick=()=>{garder(K,L.filter(x=>!x.f));rendre()};
+ // Les repas sont passés : les recettes restent accessibles ici, en archives.
+ const ar=el("p","arch"),ab=el("button","pil","Archives : recettes de Noël");ab.onclick=()=>{fiche_=null;aller("recettes")};ar.append(ab);c.append(ar);return c}
 
 // Recettes : toutes les fiches à la suite, on défile de l'une à l'autre.
 function recettes(){
