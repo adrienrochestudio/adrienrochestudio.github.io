@@ -35,10 +35,15 @@ function jour_(){
  const c=el("div","accueil"),K="jour6-"+AUJ;let L=lire(K,null);if(!L){L=(TACHES[AUJ]||[]).flatMap(([g,l])=>l.map(([t,r])=>({g,t,r,f:false})));garder(K,L)}
  const b=el("button","pil fort","Retirer les tâches cochées"),maj=()=>{b.hidden=!L.some(x=>x.f)};
  const tete=el("div","tete");tete.append(el("h1","",date(AUJ)),b);c.append(tete);
- if(!L.length)c.append(el("p","vide g","Rien à faire aujourd'hui."));
+ const S=typeof SORTIES!="undefined"&&SORTIES[AUJ];
+ if(S){const s=el("section","g todo sortie");s.append(el("h2","",S.titre),el("p","d",S.sous));const t=el("div","hr");S.heures.forEach(([h,x])=>{const r=el("div","lig");r.append(el("b","",h),el("span","",x));t.append(r)});s.append(t);
+  const p=el("p","ls");S.liens.forEach(([x,u])=>p.append(lien(x,u,"pil fort")));const m=el("button","pil","Météo et autres lieux");m.onclick=()=>aller("neige");p.append(m);s.append(p);c.append(s)}
+ if(!L.length&&!S)c.append(el("p","vide g","Rien à faire aujourd'hui."));
  [...new Set(L.map(x=>x.g))].forEach(g=>{const s=el("section","g todo");s.append(el("h2","",g));
   L.filter(x=>x.g==g).forEach(x=>{const r=el("div","tache"),l=el("label"),i=el("input");i.type="checkbox";i.checked=x.f;i.onchange=()=>{x.f=i.checked;garder(K,L);maj()};l.append(i,el("span","",x.t));r.append(l);
    if(x.r){const o=el("button","pil","Recette");o.setAttribute("aria-label","Recette, "+x.t);o.onclick=()=>{vise=x.r;aller("recettes")};r.append(o)}s.append(r)});c.append(s)});
+ if(S){const s=el("section","g todo");s.append(el("h2","","Où déjeuner sur la route"));S.manger.forEach(([n,x,u])=>{const a=el("a","so");a.href=u;a.append(el("span","",n),el("span","d",x));s.append(a)});c.append(s);
+  const r=el("section","g todo");r.append(el("h2","","Si ça coince"));S.replis.forEach(([n,x])=>{const a=el("div","so");a.append(el("span","",n),el("span","d",x));r.append(a)});c.append(r)}
  maj();b.onclick=()=>{garder(K,L.filter(x=>!x.f));rendre()};
  // Les repas sont passés : les recettes restent accessibles ici, en archives.
  const ar=el("p","arch"),ab=el("button","pil","Archives : recettes de Noël");ab.onclick=()=>{fiche_=null;aller("recettes")};ar.append(ab);c.append(ar);return c}
@@ -67,6 +72,23 @@ function recettesTel(){
   if(p.verif){const v=el("p","");v.append(el("b","","Vérifier. "),p.verif);a.append(v)}});
  const bas=el("div","bas");[[RECETTES[i-1],"Précédente"],[RECETTES[i+1],"Suivante"]].forEach(([x,m])=>{const k=el("button","g suite");if(x){k.append(el("span","d",m),el("b","",x.titre));k.onclick=()=>va(x.id)}else k.style.visibility="hidden";bas.append(k)});
  c.append(t,a,bas);return c}
+
+// Neige : les lieux du jour en cartes, avec le temps prévu sur place, lu en direct.
+const CIEL=c=>c<=1?"ciel dégagé":c==2?"nuageux":c==3?"couvert":c<=48?"brouillard":[56,57,66,67].includes(c)?"pluie verglaçante":c<=67?"pluie":c<=77?"neige":c<=82?"averses":c<=86?"averses de neige":"orage";
+let METEO=null;
+function neige(){
+ const c=el("div","accueil"),t=el("div","tete");t.append(el("h1","","Neige, "+date(NEIGE.jour).toLowerCase()));c.append(t);
+ NEIGE.lieux.forEach((l,i)=>{const s=el("section","g todo lieu"),e=el("div","tete");e.append(el("h2","",l.nom),el("span",i?"av":"av fort",l.avis));s.append(e);
+  const ligne=(a,b)=>{const r=el("div","lig");r.append(el("b","",a),el("span","",b));s.append(r);return r.lastChild};
+  ligne("Route",l.route);ligne("Neige",l.neige);const m=ligne("Temps",METEO?METEO[i]:"Lecture de la météo");m.dataset.m=i;
+  ligne("Sur place",l.place);ligne("Déjeuner",l.manger);
+  const p=el("p","ls");l.liens.forEach(([x,u],k)=>p.append(lien(x,u,k?"pil":"pil fort")));s.append(p);c.append(s)});
+ const D=el("details"),S=el("summary","","Lieux écartés");D.append(S);NEIGE.ecartes.forEach(([n,x])=>{const a=el("div","so");a.append(el("span","",n),el("span","d",x));D.append(a)});const w=el("section","g todo");w.append(D);c.append(w);
+ if(!METEO){const L=NEIGE.lieux,q=k=>L.map(l=>l[k]).join(",");
+  fetch("https://api.open-meteo.com/v1/forecast?latitude="+q("lat")+"&longitude="+q("lon")+"&elevation="+q("alt")+"&hourly=temperature_2m,weather_code&timezone=Europe%2FParis&start_date="+NEIGE.jour+"&end_date="+NEIGE.jour)
+   .then(r=>r.json()).then(j=>{METEO=[].concat(j).map(x=>[11,14,16].map(h=>h+"h : "+Math.round(x.hourly.temperature_2m[h])+"°, "+CIEL(x.hourly.weather_code[h])).join(". ")+".");document.querySelectorAll("[data-m]").forEach(e=>e.textContent=METEO[e.dataset.m])})
+   .catch(()=>document.querySelectorAll("[data-m]").forEach(e=>e.textContent="Météo illisible pour l'instant. Hier soir : gris, autour de 0°, neige fine dès la fin de matinée."))}
+ return c}
 
 // Agenda : une semaine, grille horaire, puis le jour choisi à droite.
 const H0=6,H1=24,PX=42;
@@ -100,19 +122,18 @@ function agenda(){
  if(A.length){const D=el("details"),S=el("summary","",A.length+" sorties ouvertes ce jour-là");D.open=ouvert;D.ontoggle=()=>{ouvert=D.open};D.append(S);cote.append(D);const cote2=D;A.forEach(a=>{const p=el("a","so");p.href=a.lien;const q=a.hh=="Libre"?"":prix(a.prix);p.append(el("span","",a.nom),el("span","d",(a.hh=="Libre"?"Accès libre":a.hh)+(q?", "+q:"")));cote2.append(p)})}
  g.append(sem,cote);return g}
 
-const VUES={jour:jour_,agenda,recettes};
+const VUES={jour:jour_,agenda,recettes,neige};
 function rendre(){
  document.body.dataset.o=onglet;
  document.querySelectorAll("[role=tab]").forEach(b=>{const s=b.dataset.id==onglet;b.setAttribute("aria-selected",s);b.tabIndex=s?0:-1});
- const N=$("#neige"),P=$("#page");
- if(onglet=="neige"){if(!N.dataset.ok){N.dataset.ok=1;neige_(N)}N.hidden=false;P.hidden=true;return}
- N.hidden=true;P.hidden=false;P.setAttribute("aria-labelledby","t-"+onglet);
+ const P=$("#page");
+ P.setAttribute("aria-labelledby","t-"+onglet);
  const y=P.querySelector(".sem .cols")?.scrollTop;
  P.replaceChildren(...(onglet=="recettes"?[el("h1","vh","Recettes")]:[]),VUES[onglet]());
  if(onglet=="agenda"){const c=P.querySelector(".cols");c.scrollTop=y??(8-H0)*PX}
  if(onglet=="recettes"&&vise&&!TEL){document.getElementById(vise)?.scrollIntoView({block:"start"});vise=null}}
 function aller(id){onglet=id;rendre();if(TEL)$("#page").scrollTop=0}
-ONGLETS.forEach(([id,t])=>{const b=el("button","",t);b.setAttribute("role","tab");b.id="t-"+id;b.dataset.id=id;b.setAttribute("aria-controls",id=="neige"?"neige":"page");b.onclick=()=>{fiche_=null;aller(id)};$("#onglets").append(b)});
+ONGLETS.forEach(([id,t])=>{const b=el("button","",t);b.setAttribute("role","tab");b.id="t-"+id;b.dataset.id=id;b.setAttribute("aria-controls","page");b.onclick=()=>{fiche_=null;aller(id)};$("#onglets").append(b)});
 $("#onglets").addEventListener("keydown",e=>{const i=ONGLETS.findIndex(o=>o[0]==onglet),k={ArrowRight:1,ArrowLeft:-1}[e.key];if(!k)return;const n=ONGLETS[(i+k+ONGLETS.length)%ONGLETS.length][0];aller(n);$("#t-"+n).focus();e.preventDefault()});
 addEventListener("keydown",e=>{if(e.metaKey&&e.key>="1"&&e.key<=String(ONGLETS.length)){aller(ONGLETS[e.key-1][0]);e.preventDefault()}});
 // Si la date change pendant que l'app reste ouverte, elle se remet sur le jour courant.
